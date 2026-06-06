@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statboard — Metrics Dashboard Builder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #090c0f;
+    --surface: #0f1318;
+    --surface2: #151a20;
+    --surface3: #1c2228;
+    --border: #232b33;
+    --border-bright: #2e3a45;
+    --green: #22c55e;
+    --green-dim: rgba(34, 197, 94, 0.12);
+    --green-glow: rgba(34, 197, 94, 0.35);
+    --red: #ef4444;
+    --red-dim: rgba(239, 68, 68, 0.12);
+    --amber: #f59e0b;
+    --blue: #3b82f6;
+    --purple: #8b5cf6;
+    --text: #eef2f7;
+    --text-2: #8896a4;
+    --text-3: #4a5568;
+    --mono: 'DM Mono', monospace;
+    --sans: 'Syne', sans-serif;
+  }
+
+  html, body { min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--sans); }
+
+  /* Nav */
+  nav {
+    position: sticky; top: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px; height: 54px;
+    background: rgba(9, 12, 15, 0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--text); }
+  .logo span { color: var(--green); }
+
+  .nav-right { display: flex; align-items: center; gap: 10px; }
+
+  .live-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--green-dim); border: 1px solid rgba(34,197,94,0.25);
+    border-radius: 20px; padding: 4px 10px;
+    font-family: var(--mono); font-size: 10px; color: var(--green);
+    cursor: pointer; transition: all 0.15s;
+    user-select: none;
+  }
+  .live-badge:hover { background: rgba(34,197,94,0.2); }
+  .live-badge.off { background: var(--surface2); border-color: var(--border); color: var(--text-3); }
+
+  .live-dot {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+    animation: livepulse 1.5s ease infinite;
+  }
+  .live-badge.off .live-dot { background: var(--text-3); animation: none; }
+
+  @keyframes livepulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+  .nav-btn {
+    background: var(--surface2); border: 1px solid var(--border-bright);
+    border-radius: 8px; padding: 7px 14px;
+    color: var(--text-2); font-family: var(--mono); font-size: 11px;
+    cursor: pointer; transition: all 0.15s;
+  }
+  .nav-btn:hover { border-color: var(--green); color: var(--green); }
+
+  .nav-btn.primary {
+    background: var(--green); border-color: var(--green);
+    color: #000; font-weight: 500;
+  }
+  .nav-btn.primary:hover { box-shadow: 0 0 16px var(--green-glow); color: #000; }
+
+  /* Main layout */
+  .main { display: grid; grid-template-columns: 300px 1fr; min-height: calc(100vh - 54px); }
+
+  /* Sidebar */
+  .sidebar {
+    background: var(--surface); border-right: 1px solid var(--border);
+    padding: 20px 16px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+
+  .sidebar::-webkit-scrollbar { width: 4px; }
+  .sidebar::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .section-label {
+    font-family: var(--mono); font-size: 9px; font-weight: 500;
+    color: var(--green); letter-spacing: 0.14em; text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+
+  /* Metric type picker */
+  .type-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+  .type-btn {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 9px 10px;
+    color: var(--text-2); font-family: var(--mono); font-size: 10px;
+    cursor: pointer; transition: all 0.15s; text-align: left;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .type-btn:hover { border-color: var(--green); color: var(--text); }
+  .type-btn.active { border-color: var(--green); background: var(--green-dim); color: var(--green); }
+  .type-icon { font-size: 13px; }
+
+  /* Form fields */
+  .field { margin-bottom: 12px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label { font-family: var(--mono); font-size: 10px; color: var(--text-2); margin-bottom: 5px; display: block; }
+
+  input[type="text"], input[type="number"], select {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 11px;
+    color: var(--text); font-family: var(--mono); font-size: 11px;
+    outline: none; transition: border-color 0.15s;
+    appearance: none; -webkit-appearance: none;
+  }
+  input:focus, select:focus { border-color: var(--green); }
+
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%2322c55e' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; cursor: pointer;
+  }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* Trend toggle */
+  .trend-toggle { display: flex; gap: 6px; }
+  .trend-btn {
+    flex: 1; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px; font-family: var(--mono); font-size: 11px;
+    color: var(--text-2); cursor: pointer; transition: all 0.15s; text-align: center;
+  }
+  .trend-btn[data-trend="up"].active { border-color: var(--green); background: var(--green-dim); color: var(--green); }
+  .trend-btn[data-trend="down"].active { border-color: var(--red); background: var(--red-dim); color: var(--red); }
+  .trend-btn[data-trend="volatile"].active { border-color: var(--amber); background: rgba(245,158,11,0.1); color: var(--amber); }
+
+  /* Add card button */
+  .add-btn {
+    width: 100%; background: var(--green); border: none;
+    border-radius: 10px; padding: 12px;
+    color: #000; font-family: var(--mono); font-size: 12px; font-weight: 500;
+    cursor: pointer; transition: all 0.15s; letter-spacing: 0.04em;
+  }
+  .add-btn:hover { box-shadow: 0 4px 20px var(--green-glow); }
+  .add-btn:active { transform: scale(0.98); }
+
+  /* Dashboard area */
+  .dashboard {
+    padding: 28px; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 24px;
+  }
+
+  /* Dashboard header */
+  .dash-header {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+  }
+
+  .dash-title-wrap {}
+  .dash-title { font-size: 22px; font-weight: 800; color: var(--text); }
+  .dash-subtitle { font-family: var(--mono); font-size: 11px; color: var(--text-3); margin-top: 3px; }
+
+  .dash-stats {
+    display: flex; gap: 16px;
+  }
+
+  .dash-stat { text-align: right; }
+  .dash-stat-num { font-family: var(--mono); font-size: 18px; font-weight: 500; color: var(--green); }
+  .dash-stat-label { font-family: var(--mono); font-size: 9px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; }
+
+  /* Empty state */
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 400px; gap: 16px; text-align: center;
+    border: 1px dashed var(--border); border-radius: 20px;
+    padding: 48px;
+  }
+
+  .empty-icon { font-size: 40px; opacity: 0.2; }
+  .empty-title { font-size: 18px; font-weight: 700; color: var(--text-2); }
+  .empty-body { font-family: var(--mono); font-size: 11px; color: var(--text-3); line-height: 1.7; max-width: 280px; }
+
+  /* Cards grid */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+
+  /* Stat card */
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    display: flex; flex-direction: column; gap: 14px;
+    position: relative; overflow: hidden;
+    transition: border-color 0.2s, transform 0.2s;
+    animation: cardin 0.3s ease both;
+  }
+
+  @keyframes cardin { from { opacity:0; transform: translateY(12px); } to { opacity:1; transform:translateY(0); } }
+
+  .stat-card:hover { border-color: var(--border-bright); transform: translateY(-2px); }
+
+  .card-glow {
+    position: absolute; top: -40px; right: -40px;
+    width: 120px; height: 120px;
+    border-radius: 50%; opacity: 0.06;
+    pointer-events: none;
+  }
+
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; }
+
+  .card-meta { display: flex; flex-direction: column; gap: 4px; }
+
+  .card-type-badge {
+    font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em;
+    text-transform: uppercase; padding: 2px 7px; border-radius: 4px;
+    width: fit-content;
+  }
+
+  .card-name { font-size: 13px; font-weight: 600; color: var(--text-2); }
+
+  .card-actions { display: flex; gap: 4px; }
+  .card-action {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; width: 26px; height: 26px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; cursor: pointer; transition: all 0.15s; color: var(--text-3);
+  }
+  .card-action:hover { border-color: var(--red); color: var(--red); }
+
+  /* Main number */
+  .card-number-row { display: flex; align-items: flex-end; gap: 10px; }
+  .card-value {
+    font-family: var(--mono); font-size: 36px; font-weight: 500;
+    line-height: 1; color: var(--text);
+    transition: color 0.3s;
+  }
+  .card-value.tick-up { color: var(--green); }
+  .card-value.tick-down { color: var(--red); }
+
+  .card-unit { font-family: var(--mono); font-size: 14px; color: var(--text-3); margin-bottom: 4px; }
+
+  /* Trend badge */
+  .card-trend {
+    font-family: var(--mono); font-size: 11px; font-weight: 500;
+    padding: 3px 8px; border-radius: 6px; white-space: nowrap;
+    margin-bottom: 4px;
+  }
+  .card-trend.up { background: var(--green-dim); color: var(--green); }
+  .card-trend.down { background: var(--red-dim); color: var(--red); }
+  .card-trend.volatile { background: rgba(245,158,11,0.1); color: var(--amber); }
+
+  /* Sparkline */
+  .sparkline-wrap { height: 52px; width: 100%; }
+  .sparkline-wrap svg { width: 100%; height: 100%; overflow: visible; }
+
+  /* Goal progress */
+  .card-goal { display: flex; flex-direction: column; gap: 6px; }
+  .goal-header { display: flex; justify-content: space-between; align-items: center; }
+  .goal-label { font-family: var(--mono); font-size: 9px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; }
+  .goal-pct { font-family: var(--mono); font-size: 11px; font-weight: 500; }
+
+  .goal-bar { height: 4px; background: var(--surface3); border-radius: 2px; overflow: hidden; }
+  .goal-fill { height: 100%; border-radius: 2px; transition: width 0.6s ease; }
+
+  /* Period */
+  .card-period { font-family: var(--mono); font-size: 9px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; }
+
+  /* Summary bar */
+  .summary-bar {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px 20px;
+  }
+
+  .summary-item { display: flex; flex-direction: column; gap: 3px; }
+  .summary-label { font-family: var(--mono); font-size: 9px; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.1em; }
+  .summary-val { font-family: var(--mono); font-size: 15px; font-weight: 500; color: var(--text); }
+  .summary-val.green { color: var(--green); }
+  .summary-val.red { color: var(--red); }
+
+  /* Toast */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--green);
+    border-radius: 10px; padding: 12px 18px;
+    font-family: var(--mono); font-size: 12px; color: var(--green);
+    opacity: 0; transform: translateY(8px);
+    transition: all 0.25s; z-index: 999; pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">stat<span>board</span></div>
+  <div class="nav-right">
+    <div class="live-badge" id="live-toggle" onclick="toggleLive()">
+      <div class="live-dot" id="live-dot"></div>
+      <span id="live-label">Live</span>
+    </div>
+    <button class="nav-btn" onclick="exportDash()">Export HTML</button>
+    <button class="nav-btn primary" onclick="clearAll()">Clear All</button>
+  </div>
+</nav>
+
+<div class="main">
+  <!-- Sidebar -->
+  <div class="sidebar">
+
+    <div>
+      <div class="section-label">Metric Type</div>
+      <div class="type-grid">
+        <button class="type-btn active" data-type="revenue" onclick="selectType(this)">
+          <span class="type-icon">💰</span> Revenue
+        </button>
+        <button class="type-btn" data-type="users" onclick="selectType(this)">
+          <span class="type-icon">👥</span> Users
+        </button>
+        <button class="type-btn" data-type="signups" onclick="selectType(this)">
+          <span class="type-icon">✍️</span> Signups
+        </button>
+        <button class="type-btn" data-type="errors" onclick="selectType(this)">
+          <span class="type-icon">⚠️</span> Errors
+        </button>
+        <button class="type-btn" data-type="conversions" onclick="selectType(this)">
+          <span class="type-icon">⚡</span> Conversion
+        </button>
+        <button class="type-btn" data-type="custom" onclick="selectType(this)">
+          <span class="type-icon">📊</span> Custom
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Details</div>
+
+      <div class="field">
+        <label class="field-label">Metric name</label>
+        <input type="text" id="f-name" placeholder="e.g. Monthly Revenue" value="Monthly Revenue">
+      </div>
+
+      <div class="field-row">
+        <div class="field">
+          <label class="field-label">Current value</label>
+          <input type="number" id="f-value" placeholder="0" value="48200">
+        </div>
+        <div class="field">
+          <label class="field-label">Unit / prefix</label>
+          <input type="text" id="f-unit" placeholder="$ %" value="$">
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Goal</label>
+        <input type="number" id="f-goal" placeholder="e.g. 60000" value="60000">
+      </div>
+
+      <div class="field">
+        <label class="field-label">Period</label>
+        <select id="f-period">
+          <option value="Today">Today</option>
+          <option value="This week">This week</option>
+          <option value="This month" selected>This month</option>
+          <option value="This quarter">This quarter</option>
+          <option value="This year">This year</option>
+          <option value="All time">All time</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label class="field-label">Trend</label>
+        <div class="trend-toggle">
+          <button class="trend-btn active" data-trend="up" onclick="selectTrend(this)">▲ Up</button>
+          <button class="trend-btn" data-trend="down" onclick="selectTrend(this)">▼ Down</button>
+          <button class="trend-btn" data-trend="volatile" onclick="selectTrend(this)">≈ Mixed</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="add-btn" onclick="addCard()">+ Add to Dashboard</button>
+
+  </div>
+
+  <!-- Dashboard -->
+  <div class="dashboard" id="dashboard">
+
+    <div class="dash-header">
+      <div class="dash-title-wrap">
+        <div class="dash-title">My Dashboard</div>
+        <div class="dash-subtitle" id="dash-subtitle">No metrics yet — add one from the left panel</div>
+      </div>
+      <div class="dash-stats" id="dash-stats" style="display:none">
+        <div class="dash-stat">
+          <div class="dash-stat-num" id="stat-cards">0</div>
+          <div class="dash-stat-label">Metrics</div>
+        </div>
+        <div class="dash-stat">
+          <div class="dash-stat-num" id="stat-green">0</div>
+          <div class="dash-stat-label">On track</div>
+        </div>
+        <div class="dash-stat">
+          <div class="dash-stat-num" id="stat-red" style="color:var(--red)">0</div>
+          <div class="dash-stat-label">At risk</div>
+        </div>
+      </div>
+    </div>
+
+    <div id="empty-state" class="empty-state">
+      <div class="empty-icon">📊</div>
+      <div class="empty-title">No metrics yet</div>
+      <div class="empty-body">Fill in a metric on the left and hit "Add to Dashboard" to build your first card.</div>
+    </div>
+
+    <div class="cards-grid" id="cards-grid" style="display:none"></div>
+
+    <div id="summary-bar" class="summary-bar" style="display:none">
+      <div class="summary-item">
+        <div class="summary-label">Total cards</div>
+        <div class="summary-val" id="sum-cards">0</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Trending up</div>
+        <div class="summary-val green" id="sum-up">0</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Trending down</div>
+        <div class="summary-val red" id="sum-down">0</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Avg goal progress</div>
+        <div class="summary-val" id="sum-avg">—</div>
+      </div>
+      <div class="summary-item">
+        <div class="summary-label">Goals hit</div>
+        <div class="summary-val green" id="sum-goals">0</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ─── State ───────────────────────────────────────────────────
+  let cards = [];
+  let liveMode = true;
+  let liveInterval = null;
+  let selectedType = 'revenue';
+  let selectedTrend = 'up';
+
+  const typeColors = {
+    revenue: { color: '#22c55e', bg: 'rgba(34,197,94,0.15)' },
+    users:   { color: '#3b82f6', bg: 'rgba(59,130,246,0.15)' },
+    signups: { color: '#8b5cf6', bg: 'rgba(139,92,246,0.15)' },
+    errors:  { color: '#ef4444', bg: 'rgba(239,68,68,0.15)' },
+    conversions: { color: '#f59e0b', bg: 'rgba(245,158,11,0.15)' },
+    custom:  { color: '#06b6d4', bg: 'rgba(6,182,212,0.15)' }
+  };
+
+  // ─── Data Generation ─────────────────────────────────────────
+  function generateSparkline(baseValue, trend, days = 30) {
+    const data = [];
+    let val = baseValue * 0.6;
+
+    for (let i = 0; i < days; i++) {
+      const progress = i / (days - 1);
+
+      // Trend direction
+      let trendFactor = 0;
+      if (trend === 'up') trendFactor = progress * 0.5;
+      else if (trend === 'down') trendFactor = -progress * 0.4;
+      else trendFactor = Math.sin(progress * Math.PI * 2.5) * 0.2;
+
+      // Realistic variance (weekday pattern)
+      const dayOfWeek = i % 7;
+      const weekendDip = (dayOfWeek === 5 || dayOfWeek === 6) ? -0.08 : 0;
+
+      // Random noise
+      const noise = (Math.random() - 0.5) * 0.15;
+
+      // Anomaly (1 random spike)
+      const anomaly = (i === Math.floor(days * 0.6)) ? 0.2 : 0;
+
+      val = baseValue * (0.6 + trendFactor + weekendDip + noise + anomaly);
+      val = Math.max(0, val);
+      data.push(Math.round(val));
+    }
+
+    // Last value = current value
+    data[data.length - 1] = baseValue;
+    return data;
+  }
+
+  function calcTrendPct(data) {
+    const first = data[0] || 1;
+    const last = data[data.length - 1];
+    return Math.round(((last - first) / first) * 100);
+  }
+
+  // ─── SVG Sparkline ───────────────────────────────────────────
+  function buildSparklineSVG(data, color, trend) {
+    const W = 240, H = 52;
+    const min = Math.min(...data);
+    const max = Math.max(...data);
+    const range = max - min || 1;
+    const pad = 4;
+
+    const points = data.map((v, i) => {
+      const x = (i / (data.length - 1)) * W;
+      const y = H - pad - ((v - min) / range) * (H - pad * 2);
+      return `${x},${y}`;
+    });
+
+    const lineD = `M ${points.join(' L ')}`;
+
+    // Fill path
+    const fillD = `M 0,${H} L ${points.join(' L ')} L ${W},${H} Z`;
+
+    // Dot at end
+    const lastPt = points[points.length - 1].split(',');
+    const dotX = parseFloat(lastPt[0]);
+    const dotY = parseFloat(lastPt[1]);
+
+    return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+      <defs>
+        <linearGradient id="sg-${color.replace('#','')}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${color}" stop-opacity="0.25"/>
+          <stop offset="100%" stop-color="${color}" stop-opacity="0"/>
+        </linearGradient>
+      </defs>
+      <path d="${fillD}" fill="url(#sg-${color.replace('#','')})" />
+      <path d="${lineD}" fill="none" stroke="${color}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${dotX}" cy="${dotY}" r="3" fill="${color}" />
+    </svg>`;
+  }
+
+  // ─── Format number ───────────────────────────────────────────
+  function fmt(val, unit) {
+    const prefix = unit && !unit.includes('%') && !unit.includes('ms') ? unit : '';
+    const suffix = unit && (unit.includes('%') || unit.includes('ms')) ? unit : '';
+    const n = val >= 1000000 ? (val/1000000).toFixed(1) + 'M'
+            : val >= 1000 ? (val/1000).toFixed(1) + 'k'
+            : val.toString();
+    return prefix + n + suffix;
+  }
+
+  // ─── Build card HTML ─────────────────────────────────────────
+  function buildCardHTML(card) {
+    const col = typeColors[card.type] || typeColors.custom;
+    const pct = Math.min(Math.round((card.value / card.goal) * 100), 100);
+    const trendPct = calcTrendPct(card.sparkline);
+    const trendClass = card.trend === 'up' ? 'up' : card.trend === 'down' ? 'down' : 'volatile';
+    const trendSign = trendPct > 0 ? '+' : '';
+    const sparkSVG = buildSparklineSVG(card.sparkline, col.color, card.trend);
+    const goalHit = pct >= 100;
+
+    return `
+    <div class="stat-card" id="card-${card.id}">
+      <div class="card-glow" style="background:${col.color}"></div>
+
+      <div class="card-header">
+        <div class="card-meta">
+          <div class="card-type-badge" style="background:${col.bg};color:${col.color}">${card.type.toUpperCase()}</div>
+          <div class="card-name">${card.name}</div>
+        </div>
+        <div class="card-actions">
+          <div class="card-action" onclick="removeCard('${card.id}')" title="Remove">✕</div>
+        </div>
+      </div>
+
+      <div class="card-number-row">
+        <div class="card-value" id="val-${card.id}">${fmt(card.value, card.unit)}</div>
+        <div>
+          <div class="card-trend ${trendClass}" id="trend-${card.id}">${trendSign}${trendPct}%</div>
+        </div>
+      </div>
+
+      <div class="sparkline-wrap" id="spark-${card.id}">${sparkSVG}</div>
+
+      <div class="card-goal">
+        <div class="goal-header">
+          <div class="goal-label">Goal: ${fmt(card.goal, card.unit)}</div>
+          <div class="goal-pct" style="color:${goalHit ? 'var(--green)' : col.color}" id="pct-${card.id}">${pct}%</div>
+        </div>
+        <div class="goal-bar">
+          <div class="goal-fill" id="fill-${card.id}" style="width:${pct}%;background:${col.color}"></div>
+        </div>
+      </div>
+
+      <div class="card-period">${card.period}</div>
+    </div>`;
+  }
+
+  // ─── Add card ────────────────────────────────────────────────
+  function addCard() {
+    const name = document.getElementById('f-name').value.trim();
+    const value = parseFloat(document.getElementById('f-value').value) || 0;
+    const unit = document.getElementById('f-unit').value.trim();
+    const goal = parseFloat(document.getElementById('f-goal').value) || value * 1.3;
+    const period = document.getElementById('f-period').value;
+
+    if (!name || value === 0) { showToast('Fill in a name and value first'); return; }
+
+    const card = {
+      id: 'c' + Date.now(),
+      type: selectedType,
+      name, value, unit, goal, period,
+      trend: selectedTrend,
+      sparkline: generateSparkline(value, selectedTrend),
+      baseValue: value
+    };
+
+    cards.push(card);
+    renderDashboard();
+    showToast(`${name} added ✓`);
+  }
+
+  // ─── Remove card ─────────────────────────────────────────────
+  function removeCard(id) {
+    cards = cards.filter(c => c.id !== id);
+    renderDashboard();
+  }
+
+  // ─── Render dashboard ────────────────────────────────────────
+  function renderDashboard() {
+    const grid = document.getElementById('cards-grid');
+    const empty = document.getElementById('empty-state');
+    const summaryBar = document.getElementById('summary-bar');
+    const dashStats = document.getElementById('dash-stats');
+    const subtitle = document.getElementById('dash-subtitle');
+
+    if (cards.length === 0) {
+      empty.style.display = 'flex';
+      grid.style.display = 'none';
+      summaryBar.style.display = 'none';
+      dashStats.style.display = 'none';
+      subtitle.textContent = 'No metrics yet — add one from the left panel';
+      return;
+    }
+
+    empty.style.display = 'none';
+    grid.style.display = 'grid';
+    summaryBar.style.display = 'grid';
+    dashStats.style.display = 'flex';
+    subtitle.textContent = `Last updated just now · ${cards.length} metric${cards.length > 1 ? 's' : ''}`;
+
+    grid.innerHTML = cards.map(buildCardHTML).join('');
+
+    // Summary bar
+    const upCount = cards.filter(c => c.trend === 'up').length;
+    const downCount = cards.filter(c => c.trend === 'down').length;
+    const avgGoal = Math.round(cards.reduce((a,c) => a + Math.min((c.value/c.goal)*100,100), 0) / cards.length);
+    const goalsHit = cards.filter(c => c.value >= c.goal).length;
+
+    document.getElementById('sum-cards').textContent = cards.length;
+    document.getElementById('sum-up').textContent = upCount;
+    document.getElementById('sum-down').textContent = downCount;
+    document.getElementById('sum-avg').textContent = avgGoal + '%';
+    document.getElementById('sum-goals').textContent = goalsHit;
+
+    // Top stats
+    document.getElementById('stat-cards').textContent = cards.length;
+    document.getElementById('stat-green').textContent = cards.filter(c => c.trend === 'up' || c.value >= c.goal * 0.8).length;
+    document.getElementById('stat-red').textContent = cards.filter(c => c.trend === 'down').length;
+  }
+
+  // ─── Live mode ───────────────────────────────────────────────
+  function toggleLive() {
+    liveMode = !liveMode;
+    const badge = document.getElementById('live-toggle');
+    const dot = document.getElementById('live-dot');
+    const label = document.getElementById('live-label');
+
+    if (liveMode) {
+      badge.classList.remove('off');
+      label.textContent = 'Live';
+      startLive();
+    } else {
+      badge.classList.add('off');
+      label.textContent = 'Paused';
+      clearInterval(liveInterval);
+    }
+  }
+
+  function startLive() {
+    clearInterval(liveInterval);
+    liveInterval = setInterval(() => {
+      if (cards.length === 0) return;
+
+      cards.forEach(card => {
+        // Simulate small tick
+        const direction = card.trend === 'down' ? -1 : 1;
+        const volatility = card.trend === 'volatile' ? 2 : 1;
+        const delta = (Math.random() * 0.008 * volatility * direction) * card.baseValue;
+        card.value = Math.max(0, Math.round(card.value + delta));
+
+        // Update sparkline tail
+        card.sparkline.push(card.value);
+        card.sparkline.shift();
+
+        // Update DOM directly (no full re-render)
+        tickCard(card);
+      });
+
+      // Subtitle
+      const sub = document.getElementById('dash-subtitle');
+      if (sub) sub.textContent = `Live · updated ${new Date().toLocaleTimeString()}`;
+
+    }, 2000);
+  }
+
+  function tickCard(card) {
+    const col = typeColors[card.type] || typeColors.custom;
+    const valEl = document.getElementById('val-' + card.id);
+    const sparkEl = document.getElementById('spark-' + card.id);
+    const pctEl = document.getElementById('pct-' + card.id);
+    const fillEl = document.getElementById('fill-' + card.id);
+    const trendEl = document.getElementById('trend-' + card.id);
+
+    if (!valEl) return;
+
+    // Flash value
+    const prevVal = parseFloat(valEl.dataset.raw || card.baseValue);
+    valEl.dataset.raw = card.value;
+    valEl.textContent = fmt(card.value, card.unit);
+    valEl.classList.add(card.value >= prevVal ? 'tick-up' : 'tick-down');
+    setTimeout(() => { valEl.classList.remove('tick-up', 'tick-down'); }, 600);
+
+    // Update sparkline
+    if (sparkEl) sparkEl.innerHTML = buildSparklineSVG(card.sparkline, col.color, card.trend);
+
+    // Update progress
+    const pct = Math.min(Math.round((card.value / card.goal) * 100), 100);
+    if (pctEl) pctEl.textContent = pct + '%';
+    if (fillEl) fillEl.style.width = pct + '%';
+
+    // Update trend
+    const trendPct = calcTrendPct(card.sparkline);
+    const trendSign = trendPct > 0 ? '+' : '';
+    if (trendEl) trendEl.textContent = `${trendSign}${trendPct}%`;
+  }
+
+  // ─── Clear all ───────────────────────────────────────────────
+  function clearAll() {
+    if (cards.length === 0) return;
+    cards = [];
+    renderDashboard();
+    showToast('Dashboard cleared');
+  }
+
+  // ─── Export HTML ─────────────────────────────────────────────
+  function exportDash() {
+    if (cards.length === 0) { showToast('Add at least one metric first'); return; }
+
+    const cardsHTML = cards.map(card => {
+      const col = typeColors[card.type] || typeColors.custom;
+      const pct = Math.min(Math.round((card.value / card.goal) * 100), 100);
+      const trendPct = calcTrendPct(card.sparkline);
+      const trendSign = trendPct > 0 ? '+' : '';
+      const sparkSVG = buildSparklineSVG(card.sparkline, col.color, card.trend);
+      const trendClass = card.trend === 'up' ? 'up' : card.trend === 'down' ? 'down' : 'volatile';
+
+      return `<div style="background:#0f1318;border:1px solid #232b33;border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;position:relative;overflow:hidden;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+          <div>
+            <div style="font-family:monospace;font-size:9px;letter-spacing:0.1em;text-transform:uppercase;padding:2px 7px;border-radius:4px;background:${col.bg};color:${col.color};width:fit-content;margin-bottom:4px;">${card.type.toUpperCase()}</div>
+            <div style="font-size:13px;font-weight:600;color:#8896a4;">${card.name}</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:flex-end;gap:10px;">
+          <div style="font-family:monospace;font-size:36px;font-weight:500;color:#eef2f7;">${fmt(card.value, card.unit)}</div>
+          <div style="font-family:monospace;font-size:11px;padding:3px 8px;border-radius:6px;margin-bottom:4px;background:${trendClass==='up'?'rgba(34,197,94,0.12)':trendClass==='down'?'rgba(239,68,68,0.12)':'rgba(245,158,11,0.1)'};color:${trendClass==='up'?'#22c55e':trendClass==='down'?'#ef4444':'#f59e0b'}">${trendSign}${trendPct}%</div>
+        </div>
+        <div style="height:52px;">${sparkSVG}</div>
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+            <span style="font-family:monospace;font-size:9px;color:#4a5568;text-transform:uppercase;letter-spacing:0.1em;">Goal: ${fmt(card.goal, card.unit)}</span>
+            <span style="font-family:monospace;font-size:11px;color:${col.color}">${pct}%</span>
+          </div>
+          <div style="height:4px;background:#1c2228;border-radius:2px;"><div style="height:100%;width:${pct}%;background:${col.color};border-radius:2px;"></div></div>
+        </div>
+        <div style="font-family:monospace;font-size:9px;color:#4a5568;text-transform:uppercase;letter-spacing:0.1em;">${card.period}</div>
+      </div>`;
+    }).join('');
+
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Statboard Export</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&display=swap" rel="stylesheet">
+</head>
+<body style="background:#090c0f;color:#eef2f7;font-family:system-ui,sans-serif;padding:40px;min-height:100vh;">
+  <div style="max-width:1100px;margin:0 auto;">
+    <div style="margin-bottom:32px;">
+      <div style="font-family:'Syne',sans-serif;font-size:28px;font-weight:800;margin-bottom:6px;">My Dashboard</div>
+      <div style="font-family:monospace;font-size:11px;color:#4a5568;">Exported from Statboard · ${new Date().toLocaleDateString()}</div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;">
+      ${cardsHTML}
+    </div>
+  </div>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'statboard-export.html';
+    a.click(); URL.revokeObjectURL(url);
+    showToast('Dashboard exported ✓');
+  }
+
+  // ─── UI helpers ──────────────────────────────────────────────
+  function selectType(btn) {
+    document.querySelectorAll('.type-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedType = btn.dataset.type;
+
+    // Auto-fill sensible defaults
+    const defaults = {
+      revenue:     { name: 'Monthly Revenue', value: 48200, unit: '$', goal: 60000 },
+      users:       { name: 'Active Users', value: 3840, unit: '', goal: 5000 },
+      signups:     { name: 'New Signups', value: 214, unit: '', goal: 300 },
+      errors:      { name: 'Error Rate', value: 2.4, unit: '%', goal: 1 },
+      conversions: { name: 'Conversion Rate', value: 3.8, unit: '%', goal: 5 },
+      custom:      { name: 'Custom Metric', value: 1000, unit: '', goal: 1500 }
+    };
+    const d = defaults[selectedType];
+    document.getElementById('f-name').value = d.name;
+    document.getElementById('f-value').value = d.value;
+    document.getElementById('f-unit').value = d.unit;
+    document.getElementById('f-goal').value = d.goal;
+  }
+
+  function selectTrend(btn) {
+    document.querySelectorAll('.trend-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedTrend = btn.dataset.trend;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2500);
+  }
+
+  // ─── Init ────────────────────────────────────────────────────
+  startLive();
+
+  // Seed with 3 demo cards
+  const seeds = [
+    { type:'revenue', name:'Monthly Revenue', value:48200, unit:'$', goal:60000, period:'This month', trend:'up' },
+    { type:'users', name:'Active Users', value:3840, unit:'', goal:5000, period:'This week', trend:'up' },
+    { type:'errors', name:'Error Rate', value:2.4, unit:'%', goal:1, period:'Today', trend:'down' }
+  ];
+
+  seeds.forEach(s => {
+    cards.push({
+      id: 'c' + Date.now() + Math.random(),
+      ...s,
+      sparkline: generateSparkline(s.value, s.trend),
+      baseValue: s.value
+    });
+  });
+
+  renderDashboard();
+</script>
+</body>
+</html>
